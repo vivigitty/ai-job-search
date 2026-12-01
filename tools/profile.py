@@ -8,7 +8,7 @@ output to fixed gitignored paths. This tool keeps one copy of all of that per
 person under profiles/<id>/ (gitignored, never pushed) and swaps a person's
 copy into place, so every existing skill works unchanged for whoever is active.
 
-    python3 tools/profile.py list
+    python tools/profile.py list          (use `python` on Windows, `python3` elsewhere)
     python3 tools/profile.py new <id> [--from-current]
     python3 tools/profile.py use <id>
     python3 tools/profile.py save
@@ -82,10 +82,12 @@ PERSONAL_GLOBS = [
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
+# The hook calls whichever interpreter ran install-hook, so it works where only
+# `python` exists (Windows) as well as where only `python3` does.
 HOOK = """#!/bin/sh
 # Installed by tools/profile.py install-hook: refuse to commit a person's
 # profile data into this (public) repository.
-exec python3 tools/profile.py check-commit
+exec "{python}" tools/profile.py check-commit
 """
 
 
@@ -298,10 +300,13 @@ def cmd_deactivate(_args) -> None:
 def cmd_install_hook(_args) -> None:
     hooks = Path(git("rev-parse", "--git-path", "hooks").stdout.decode().strip())
     hook = (ROOT / hooks / "pre-commit") if not hooks.is_absolute() else hooks / "pre-commit"
-    if hook.exists() and hook.read_text(encoding="utf-8", errors="replace") != HOOK:
+    script = HOOK.format(python=Path(sys.executable).as_posix())
+    if hook.exists() and "tools/profile.py check-commit" not in hook.read_text(
+        encoding="utf-8", errors="replace"
+    ):
         die(f"{hook} already exists; add `python3 tools/profile.py check-commit` to it yourself")
     hook.parent.mkdir(parents=True, exist_ok=True)
-    hook.write_text(HOOK, encoding="utf-8")
+    hook.write_text(script, encoding="utf-8", newline="\n")
     hook.chmod(0o755)
     print(f"installed {hook}")
 
