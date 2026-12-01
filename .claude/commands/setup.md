@@ -366,6 +366,8 @@ Once data collection is complete, generate or finish populating the following fi
 ### 1. Update `CLAUDE.md`
 Replace all `[PLACEHOLDER]` tokens with the user's actual information. Keep the structure, workflow, and verification checklist intact.
 
+Fill the `### Job Search Parameters` block from Sections 1, 7 and 9 (target roles, seniority, locations with tiers, work mode, employment type, salary with currency and whether the floor is hard, company preferences, availability). If an answer was not collected, ask for it now rather than leaving the placeholder; write "no preference" when the user has none. If `tools/profile.py status` shows an active profile, finish by running `python3 tools/profile.py save` so the filled files are stored in that person's profile.
+
 Before writing, check that the work authorization answer has an entry for every country the candidate applies in: their own location plus every country in the Section 9 geographic scope (Path A's job search follow-ups for Path A). Ask the work authorization question for any country still missing one, since the answer from Section 1 or Step A7 may predate that list. Then write the answer into the **Work authorization** line under `### Work authorization`, whatever the line holds now: the placeholder, an older answer, or nothing. If the subsection or its line is missing (a `CLAUDE.md` filled in before the field existed), add whichever is missing, with the subsection just before `### Education`:
 
 ```markdown

@@ -95,11 +95,25 @@ automatically from your Languages table above - don't duplicate them here. -->
 - [DEALBREAKER_1]
 - [DEALBREAKER_2]
 
+### Job Search Parameters
+<!-- Per-person search settings. Each person's copy of this file lives in profiles/<id>/
+(see tools/profile.py), so these values differ per candidate. Job fit evaluation, /scrape
+and /rank treat "Hard" lines as filters and the rest as scoring preferences. -->
+- **Target roles:** [YOUR_TARGET_ROLES] <!-- function first, then 3-8 title variants -->
+- **Seniority:** [YOUR_SENIORITY] <!-- e.g. Senior / Staff / Lead / Manager -->
+- **Locations:** [YOUR_TARGET_LOCATIONS] <!-- ideal / acceptable / too far -->
+- **Work mode:** [YOUR_WORK_MODE] <!-- remote / hybrid (N days) / on-site, and whether hard -->
+- **Employment type:** [YOUR_EMPLOYMENT_TYPE] <!-- full-time / contract / part-time -->
+- **Salary:** [YOUR_SALARY_RANGE] <!-- currency, base vs total comp, floor (Hard) and target -->
+- **Company size / stage:** [YOUR_COMPANY_PREFERENCES]
+- **Start date / notice period:** [YOUR_AVAILABILITY]
+
 ## Repo Structure
 - `cv/` - LaTeX CV variants (moderncv template, banking style)
 - `cover_letters/` - LaTeX cover letters (custom cover.cls template)
 - `.claude/skills/` - AI skill definitions for the application workflow
 - `.agents/skills/` - Job portal CLIs copied in from community-portals (none shipped)
+- `profiles/` - Per-person profiles (gitignored, local only), switched with `python3 tools/profile.py use <id>`; see `PROFILES.md`
 
 ## Workflow for New Job Applications
 1. User provides a job posting (URL or text)

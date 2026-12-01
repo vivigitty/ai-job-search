@@ -121,3 +121,7 @@ company_research/*.json
 
 # Brainstorm mockups (superpowers visual companion) - never ship
 .superpowers/
+
+# Per-person profiles managed by tools/profile.py (local only, never pushed):
+# each holds a candidate's contact details, salary and application history.
+profiles/
