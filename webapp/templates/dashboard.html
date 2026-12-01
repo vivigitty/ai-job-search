@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block body %}
+<h1>Dashboard · {{ profile_id }}</h1>
+<div class="grid">
+  <div class="panel stat"><b>{{ data.total }}</b><span>postings tracked</span></div>
+  <div class="panel stat"><b>{{ data.by_status.get('applied', 0) + data.by_status.get('interview', 0) + data.by_status.get('offer', 0) }}</b><span>applied or further</span></div>
+  <div class="panel stat"><b>{{ data.by_status.get('interview', 0) }}</b><span>interviews</span></div>
+  <div class="panel stat"><b>{{ data.verdicts.get('Strong Fit', 0) + data.verdicts.get('Good Fit', 0) }}</b><span>strong or good fits</span></div>
+</div>
+
+<div class="grid">
+  <div class="panel">
+    <h2>Pipeline</h2>
+    {% set maxn = (data.by_status.values()|max) if data.by_status else 1 %}
+    <table>
+      {% for s in statuses if data.by_status.get(s) %}
+      <tr><td>{{ s.replace('_', ' ') }}</td><td style="width:55%"><div class="meter"><i style="width:{{ (100 * data.by_status[s] / maxn)|round }}%"></i></div></td><td>{{ data.by_status[s] }}</td></tr>
+      {% else %}<tr><td class="muted">No postings yet. Add some on the <a href="{{ url_for('jobs') }}">Jobs</a> page.</td></tr>{% endfor %}
+    </table>
+  </div>
+  <div class="panel">
+    <h2>Fit verdicts</h2>
+    <table>
+      {% for v, n in data.verdicts|dictsort %}<tr><td>{{ v }}</td><td>{{ n }}</td></tr>
+      {% else %}<tr><td class="muted">Nothing evaluated yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Top matches</h2>
+  <div class="scroll"><table>
+    <tr><th>Score</th><th>Role</th><th>Company</th><th>Verdict</th><th>Status</th></tr>
+    {% for j in top %}
+    <tr><td>{{ j.score }}</td><td><a href="{{ url_for('job', job_id=j.id) }}">{{ j.title or 'Untitled posting' }}</a></td>
+      <td>{{ j.company }}</td><td>{{ j.verdict }}</td><td>{{ j.status.replace('_', ' ') }}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">Evaluate or rank postings to see matches here.</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+<div class="panel">
+  <h2>How the free models are doing</h2>
+  <p class="muted">Every model call is recorded. Use <b>Compare providers</b> on a posting to score it with several models side by side.</p>
+  <div class="scroll"><table>
+    <tr><th>Provider</th><th>Model</th><th>Calls</th><th>Succeeded</th><th>Avg time</th><th>Avg tokens in / out</th></tr>
+    {% for p in data.providers %}
+    <tr><td>{{ providers[p.provider].label if p.provider in providers else p.provider }}</td><td>{{ p.model }}</td><td>{{ p.n }}</td>
+      <td>{{ p.ok or 0 }} ({{ ((100 * (p.ok or 0) / p.n)|round|int) }}%)</td>
+      <td>{{ '%.1f s'|format(p.latency) if p.latency else '-' }}</td>
+      <td>{{ (p.tin|round|int) if p.tin else '-' }} / {{ (p.tout|round|int) if p.tout else '-' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No model calls yet.</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+<div class="panel">
+  <h2>Recent activity</h2>
+  <div class="scroll"><table>
+    <tr><th>When</th><th>Action</th><th>Provider</th><th>Result</th></tr>
+    {% for r in recent %}
+    <tr><td>{{ r.created_at|ago }}</td><td>{{ r.action.replace('_', ' ') }}{% if r.job_id %} · <a href="{{ url_for('job', job_id=r.job_id) }}">job {{ r.job_id }}</a>{% endif %}</td>
+      <td>{{ r.provider }} · {{ r.model }}</td>
+      <td>{% if r.ok %}<span class="pass">ok</span> · {{ '%.1f s'|format(r.latency_s) }} · <a href="{{ url_for('run', run_id=r.id) }}">output</a>{% else %}<span class="fail">failed</span> · <a href="{{ url_for('run', run_id=r.id) }}">why</a>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">Nothing yet.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

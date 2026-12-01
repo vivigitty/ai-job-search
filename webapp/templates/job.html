@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title or 'Posting' }}{% endblock %}
+{% macro gate(v) -%}
+{%- set u = (v or '')|upper -%}
+<span class="{{ 'pass' if u == 'PASS' else ('fail' if u == 'FAIL' else 'flag') }}">{{ u or '?' }}</span>
+{%- endmacro %}
+{% block body %}
+<p><a href="{{ url_for('jobs') }}">← Jobs</a></p>
+<h1>{{ job.title or 'Untitled posting #' ~ job.id }}{% if job.company %} · {{ job.company }}{% endif %}</h1>
+<p class="muted">{{ job.location }}{% if job.url %} · <a href="{{ job.url }}" rel="noopener noreferrer" target="_blank">original posting</a>{% endif %}</p>
+{% if job.guard_verdict %}<p class="{{ 'flag' if '⚠' in job.guard_verdict else 'muted' }}">{{ job.guard_verdict }}</p>{% endif %}
+
+<div class="panel">
+  <h2>Actions <span class="muted">(using {{ providers[provider_cfg.active].label }})</span></h2>
+  <div class="actions">
+    <form method="post" action="{{ url_for('evaluate', job_id=job.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Evaluate fit</button></form>
+    <form method="post" action="{{ url_for('apply', job_id=job.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Draft CV + cover letter</button></form>
+    <form method="post" action="{{ url_for('interview', job_id=job.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Interview prep</button></form>
+  </div>
+  <p class="muted">Each action can take 10 seconds to a few minutes, depending on the model.</p>
+  <form method="post" action="{{ url_for('set_status', job_id=job.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid" style="grid-template-columns: 220px 1fr auto; align-items:end">
+      <div><label for="status">Status</label>
+        <select id="status" name="status">{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == job.status }}>{{ s.replace('_', ' ') }}</option>{% endfor %}</select></div>
+      <div><label for="notes">Notes</label><input type="text" id="notes" name="notes" value="{{ job.notes or '' }}"></div>
+      <div><button class="secondary">Save</button></div>
+    </div>
+  </form>
+</div>
+
+{% if evaluation %}
+<div class="panel">
+  <h2>Fit: {{ evaluation.overall }}/100 · {{ evaluation.verdict }}</h2>
+  <div class="grid">
+    <div><table>
+      {% for k in ['technical', 'experience', 'behavioral', 'career'] %}
+      <tr><td>{{ k|capitalize }}</td><td style="width:45%"><div class="meter"><i style="width:{{ evaluation.scores[k] }}%"></i></div></td><td>{{ evaluation.scores[k] }}</td></tr>
+      <tr><td colspan="3" class="muted">{{ (evaluation.score_notes or {}).get(k, '') }}</td></tr>
+      {% endfor %}
+    </table></div>
+    <div><table>
+      {% for k in ['eligibility', 'language', 'location', 'salary', 'seniority'] %}
+      <tr><td>{{ k|capitalize }}</td><td>{{ gate(evaluation.gates.get(k)) }}</td></tr>
+      {% endfor %}
+    </table>
+    {% if evaluation.gate_notes %}<p class="muted">{{ evaluation.gate_notes }}</p>{% endif %}
+    {% if evaluation.salary_stated %}<p>Pay stated: {{ evaluation.salary_stated }}</p>{% endif %}</div>
+  </div>
+  <div class="grid">
+    <div><h2>Strengths</h2><ul>{% for s in evaluation.strengths %}<li>{{ s }}</li>{% endfor %}</ul></div>
+    <div><h2>Gaps</h2><ul>{% for s in evaluation.gaps %}<li>{{ s }}</li>{% else %}<li class="muted">none listed</li>{% endfor %}</ul></div>
+  </div>
+  <p>{% for k in evaluation.keywords %}<span class="chip">{{ k }}</span>{% endfor %}</p>
+  <p><b>Recommendation:</b> {{ evaluation.recommendation }}</p>
+</div>
+{% endif %}
+
+<div class="panel" id="compare">
+  <h2>Compare providers on this posting</h2>
+  <form method="post" action="{{ url_for('compare', job_id=job.id) }}" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for name, spec in providers.items() %}
+    <label style="margin:0"><input type="checkbox" name="{{ name }}" {{ 'checked' if provider_cfg[name].configured else 'disabled' }}> {{ spec.label }}{% if not provider_cfg[name].configured %} (no key){% endif %}</label>
+    {% endfor %}
+    <button class="secondary">Run comparison</button>
+  </form>
+  {% if comparison %}
+  <div class="scroll"><table>
+    <tr><th>When</th><th>Provider · model</th><th>Overall</th><th>Tech</th><th>Exp</th><th>Behav</th><th>Career</th><th>Verdict</th><th>Time</th><th>Tokens</th></tr>
+    {% for row in comparison %}{% set r = row.run %}{% set e = row.eval %}
+    <tr><td class="muted">{{ r.created_at|ago }}</td><td>{{ r.provider }} · {{ r.model }}</td>
+      {% if e %}<td><b>{{ e.overall }}</b></td><td>{{ e.scores.technical }}</td><td>{{ e.scores.experience }}</td><td>{{ e.scores.behavioral }}</td><td>{{ e.scores.career }}</td><td>{{ e.verdict }}</td>
+      {% else %}<td colspan="6" class="fail">failed: {{ (r.error or '')[:120] }}</td>{% endif %}
+      <td>{{ '%.1f s'|format(r.latency_s) if r.latency_s else '-' }}</td><td>{{ r.input_tokens or '-' }} / {{ r.output_tokens or '-' }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+</div>
+
+<div class="panel" id="documents">
+  <h2>CV and cover letter</h2>
+  {% if checks %}
+    {% if checks.warnings %}<div class="flash warn"><b>Check before sending:</b><ul>{% for w in checks.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
+    {% else %}<div class="flash ok">No invented numbers or copied posting phrases found.</div>{% endif %}
+    <p class="muted">Drafted with {{ checks.provider }}. These automatic checks catch some problems, not all: read every line against your real experience.</p>
+    <table>
+      <tr><td>CV</td><td>{% if checks.cv_compile.ok %}<span class="{{ 'pass' if checks.cv_compile.pages == 2 else 'flag' }}">PDF, {{ checks.cv_compile.pages }} page(s)</span>{% else %}<span class="flag">not compiled</span> <span class="muted">{{ checks.cv_compile.log[-300:] }}</span>{% endif %}</td>
+        <td>{% for f in ['cv.pdf', 'cv.tex'] if f in files %}<a href="{{ url_for('job_file', job_id=job.id, name=f) }}">{{ f }}</a> {% endfor %}</td></tr>
+      <tr><td>Cover letter</td><td>{% if checks.letter_compile.ok %}<span class="{{ 'pass' if checks.letter_compile.pages == 1 else 'flag' }}">PDF, {{ checks.letter_compile.pages }} page(s)</span>{% else %}<span class="flag">not compiled</span> <span class="muted">{{ checks.letter_compile.log[-300:] }}</span>{% endif %}</td>
+        <td>{% for f in ['cover_letter.pdf', 'cover_letter.tex'] if f in files %}<a href="{{ url_for('job_file', job_id=job.id, name=f) }}">{{ f }}</a> {% endfor %}</td></tr>
+    </table>
+    {% if not checks.cv_compile.ok %}<p class="muted">No LaTeX here? Upload the .tex to Overleaf: CV with the LuaLaTeX compiler; cover letter with XeLaTeX, together with <code>cover_letters/cover.cls</code> and the <code>cover_letters/OpenFonts/</code> folder.</p>{% endif %}
+    {% if checks.keywords_used %}<p>Keywords covered: {% for k in checks.keywords_used %}<span class="chip">{{ k }}</span>{% endfor %}</p>{% endif %}
+    {% if checks.gaps_not_claimed %}<p>Left out (not in your profile): {% for k in checks.gaps_not_claimed %}<span class="chip">{{ k }}</span>{% endfor %}</p>{% endif %}
+  {% else %}<p class="muted">Not drafted yet.</p>{% endif %}
+</div>
+
+<div class="panel" id="interview">
+  <h2>Interview prep</h2>
+  {% if interview_text %}<p><a href="{{ url_for('job_file', job_id=job.id, name='interview_prep.md', download=1) }}">Download</a></p>
+  <div class="md">{{ interview_text }}</div>
+  {% else %}<p class="muted">Not prepared yet.</p>{% endif %}
+</div>
+
+{% if other_runs %}
+<div class="panel"><h2>Other model runs</h2><table>
+  {% for r in other_runs %}<tr><td class="muted">{{ r.created_at|ago }}</td><td>{{ r.action.replace('_', ' ') }}</td><td>{{ r.provider }} · {{ r.model }}</td>
+    <td>{% if r.ok %}<span class="pass">ok</span>{% else %}<span class="fail">failed</span>{% endif %} · <a href="{{ url_for('run', run_id=r.id) }}">details</a></td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+<div class="panel">
+  <details><summary>Posting text (as cleaned)</summary><div class="md posting">{{ job.posting }}</div></details>
+  <form method="post" action="{{ url_for('delete', job_id=job.id) }}" onsubmit="return confirm('Delete this posting and its history?')" style="margin-top:12px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Delete posting</button></form>
+</div>
+{% endblock %}

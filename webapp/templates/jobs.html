@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Jobs{% endblock %}
+{% block body %}
+<h1>Jobs · {{ profile_id }}</h1>
+
+<div class="panel">
+  <h2>Add postings</h2>
+  <p class="muted">Free models cannot search job boards, so you bring the postings: paste links (one per line), or paste the text when a site blocks fetching (LinkedIn usually does). Separate several pasted postings with a line of <code>---</code>.</p>
+  <form method="post" action="{{ url_for('add_jobs') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="urls">Posting links</label>
+    <textarea id="urls" name="urls" placeholder="https://careers.example.com/jobs/123" style="min-height:70px"></textarea>
+    <label for="text">…or posting text</label>
+    <textarea id="text" name="text"></textarea>
+    <label for="text_url">Link for the pasted text (optional)</label>
+    <input type="url" id="text_url" name="text_url">
+    <p><button>Add</button></p>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="actions" style="justify-content:space-between">
+    <h2 style="margin:0">Postings</h2>
+    <form method="post" action="{{ url_for('rank') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button title="Scores up to 8 new postings with the active model">Rank new postings</button></form>
+  </div>
+  <div class="scroll"><table>
+    <tr><th>Score</th><th>Role</th><th>Company</th><th>Location</th><th>Verdict</th><th>Status</th><th>Added</th></tr>
+    {% for j in jobs %}
+    <tr>
+      <td>{% if j.score is not none %}<div class="meter" title="{{ j.score }}"><i style="width:{{ j.score }}%"></i></div>{{ j.score }}{% else %}<span class="muted">-</span>{% endif %}</td>
+      <td><a href="{{ url_for('job', job_id=j.id) }}">{{ j.title or 'Untitled posting #' ~ j.id }}</a>
+        {% if j.guard_verdict and '⚠' in j.guard_verdict %}<br><span class="flag">⚠ suspicious text found</span>{% endif %}</td>
+      <td>{{ j.company }}</td><td>{{ j.location }}</td>
+      <td class="{{ 'fail' if j.verdict and j.verdict.startswith('Fails') else '' }}">{{ j.verdict or '' }}</td>
+      <td>{{ j.status.replace('_', ' ') }}</td><td class="muted">{{ j.created_at|ago }}</td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="muted">No postings yet.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

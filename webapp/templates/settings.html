@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block body %}
+<h1>Settings</h1>
+{% if models %}
+<div class="panel">
+  <h2>Models available on {{ providers[models.name].label }}</h2>
+  {% if models["items"] %}<p class="muted">Copy one into the model box below and save.</p>
+  <div class="md" style="max-height:240px;overflow:auto">{{ models["items"]|join('\n') }}</div>
+  {% else %}<p class="muted">None returned.{% if models.name == 'ollama' %} Pull one first, e.g. <code>ollama pull llama3.1:8b</code>.{% endif %}</p>{% endif %}
+</div>
+{% endif %}
+
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="panel">
+  <h2>Active model</h2>
+  <p class="muted">Every button uses this provider. Use <b>Compare providers</b> on a posting to try several at once.</p>
+  {% for name, spec in providers.items() %}
+  <label style="color:var(--ink)"><input type="radio" name="active" value="{{ name }}" {{ 'checked' if provider_cfg.active == name }}> {{ spec.label }}
+    {% if provider_cfg[name].configured %}<span class="pass">ready</span>{% else %}<span class="flag">needs a key</span>{% endif %}</label>
+  {% endfor %}
+</div>
+
+{% for name, spec in providers.items() %}{% set p = provider_cfg[name] %}
+<div class="panel">
+  <h2>{{ spec.label }}</h2>
+  <p class="muted">{{ spec.note }}</p>
+  <div class="grid">
+    <div><label for="{{ name }}_model">Model</label>
+      <input type="text" id="{{ name }}_model" name="{{ name }}_model" value="{{ p.model }}" placeholder="{{ spec.default_model }}"></div>
+    {% if spec.needs_key %}
+    <div><label for="{{ name }}_api_key">API key {% if p.key_from_env %}(read from {{ spec.key_env }}){% elif p.api_key %}(saved: …{{ p.api_key[-4:] }}){% endif %}</label>
+      <input type="password" id="{{ name }}_api_key" name="{{ name }}_api_key" autocomplete="off" placeholder="leave blank to keep · type __clear__ to remove"></div>
+    {% else %}
+    <div><label for="{{ name }}_base_url">Ollama address</label>
+      <input type="text" id="{{ name }}_base_url" name="{{ name }}_base_url" value="{{ p.base_url }}" placeholder="{{ spec.base_url }}"></div>
+    {% endif %}
+  </div>
+  <p><button class="secondary" formaction="{{ url_for('list_models', name=name) }}">List models</button></p>
+</div>
+{% endfor %}
+<p><button>Save settings</button></p>
+</form>
+
+<div class="panel">
+  <h2>Where to get free keys</h2>
+  <ul>
+    <li><b>Gemini:</b> Google AI Studio (aistudio.google.com) → Get API key.</li>
+    <li><b>Groq:</b> console.groq.com → API Keys.</li>
+    <li><b>xAI Grok:</b> console.x.ai → API Keys (paid; trial credits when offered).</li>
+    <li><b>Ollama:</b> install from ollama.com, then run <code>ollama pull llama3.1:8b</code>. No key needed.</li>
+  </ul>
+  <p class="muted">Keys are stored only in <code>webapp_data/app.db</code> on this computer (gitignored), or read from the environment variables shown above.</p>
+</div>
+
+<div class="panel">
+  <h2>PDF output</h2>
+  <p>lualatex: {{ 'found' if engines.lualatex else 'not installed' }} · xelatex: {{ 'found' if engines.xelatex else 'not installed' }}</p>
+  <p class="muted">Without LaTeX the app still writes the .tex files; compile them on Overleaf.</p>
+</div>
+{% endblock %}

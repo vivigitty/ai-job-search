@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Run {{ run.id }}{% endblock %}
+{% block body %}
+<p>{% if run.job_id %}<a href="{{ url_for('job', job_id=run.job_id) }}">← Posting</a>{% else %}<a href="{{ url_for('dashboard') }}">← Dashboard</a>{% endif %}</p>
+<h1>{{ run.action.replace('_', ' ')|capitalize }} · {{ run.provider }} · {{ run.model }}</h1>
+<p class="muted">{{ run.created_at|ago }}{% if run.ok %} · {{ '%.1f'|format(run.latency_s) }} s · {{ run.input_tokens or '?' }} tokens in / {{ run.output_tokens or '?' }} out{% endif %}</p>
+{% if run.ok %}<div class="md">{{ run.output }}</div>{% else %}<div class="flash error">{{ run.error }}</div>{% endif %}
+{% endblock %}

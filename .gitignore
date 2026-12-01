@@ -125,3 +125,7 @@ company_research/*.json
 # Per-person profiles managed by tools/profile.py (local only, never pushed):
 # each holds a candidate's contact details, salary and application history.
 profiles/
+
+# Web app data (webapp/): database with API keys, postings, model outputs
+# and generated CVs. Personal - never commit.
+webapp_data/

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Upskill{% endblock %}
+{% block body %}
+<h1>Upskill · {{ profile_id }}</h1>
+<div class="panel">
+  <h2>Gaps across {{ n_jobs }} evaluated posting(s)</h2>
+  {% if gap_counts %}
+  <table>{% for gap, n in gap_counts %}
+    <tr><td>{{ gap }}</td><td style="width:40%"><div class="meter"><i style="width:{{ (100 * n / n_jobs)|round }}%"></i></div></td><td>{{ n }}</td></tr>
+  {% endfor %}</table>
+  {% else %}<p class="muted">No gaps recorded yet. Evaluate some postings first.</p>{% endif %}
+  <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><p><button>Build learning plan</button></p></form>
+</div>
+{% if plan %}<div class="panel"><h2>Learning plan</h2><div class="md">{{ plan }}</div></div>{% endif %}
+{% endblock %}
