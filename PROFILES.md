@@ -16,7 +16,7 @@ python3 tools/profile.py use vivek        # make it active
 python3 tools/profile.py save             # snapshot after /setup or manual edits
 ```
 
-On Windows, or anywhere `python3` is missing, type `python` instead of `python3` in every command below.
+On Windows, or anywhere `python3` is missing, type `python` instead of `python3` in every command on this page.
 
 Add another person:
 
